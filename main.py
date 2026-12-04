@@ -4,23 +4,25 @@ Writes one forecast text (at most 280 characters) to /output/entry.txt:
 a specific BTC/USD price for 21:00 WIB (14:00 UTC) on Saturday
 5 December 2026, plus the case for that number.
 
-Revised method, from market data fetched 4 Dec 2026, 11:55 UTC
-(Binance BTC/USDT hourly candles via data-api.binance.vision;
-spot 51,060, 24h -3.39%, 24h range 50,100-55,060):
+Revised method, from market data fetched 5 Dec 2026, 06:32 WITA
+(4 Dec 22:32 UTC; Binance BTC/USDT hourly and 15-minute candles via
+data-api.binance.vision, cross-checked on Coinbase spot):
 
-- Dec 3 flush: 59,640 (02:00 UTC) down to 50,855 (12:00 UTC) on
-  $2.64B of long liquidations after the 2 Dec US post-quantum
-  cryptography warning. The bounce capped at 55,060 (16:00 UTC).
-- The bounce then failed in a descending staircase: hourly caps
-  55,060 -> 53,637 (4 Dec 01:00 UTC) -> 52,679 (4 Dec 03:00 UTC).
-  On 4 Dec 08:00 UTC price printed 50,100, a lower low under
-  50,855, which kills the earlier higher-low base case.
-- Live range is now 50,100 (today's low, defended again at
-  50,381 on the 10:00 UTC hour) to 52,679 (today's cap).
+- Spot 48,277 (Binance 22:32 UTC), 24h -10.77%, 24h range
+  47,500-54,252. Coinbase spot 48,164 at the same minute.
+- The post-flush floor at 50,100 held twice on 4 Dec (08:00 and
+  17:00 UTC hours), then broke: hourly closes 49,005 (18:00 UTC),
+  48,786 (19:00), 48,792 (20:00), 48,077 (21:00), 48,260 (22:00).
+  The flush low printed 47,500 in the 20:00 UTC hour.
+- Rebounds since the break are capped lower each time: 48,980
+  (20:30 UTC), 48,895 (21:00), 48,779 (22:00), 48,407 (22:15),
+  while 15-minute lows rise off 47,500. The live range is now
+  47,500-48,980.
 - Call: the Saturday target hour trades in a thin weekend book
-  ahead of the 9 Dec Fed decision, so price settles at the range
-  midpoint, (50,100 + 52,679) / 2 = 51,390. An hourly close
-  above 52,679 reclaims the cap and flips the call.
+  ahead of the 9 Dec Fed decision, so price settles at the new
+  range midpoint, (47,500 + 48,980) / 2 = 48,240, just under
+  spot. An hourly close above 48,980 reclaims the cap and flips
+  the call; a close under 47,500 extends the flush.
 
 The program is deterministic and offline: it derives the number
 from the levels above and writes the text. Standard library only.
@@ -28,21 +30,20 @@ from the levels above and writes the text. Standard library only.
 
 import os
 
-# Market levels observed 3-4 Dec 2026 (Binance BTC/USDT, UTC).
-FLUSH_HIGH = 59640        # 3 Dec 02:00 UTC hourly high
-FLUSH_LOW = 50855         # 3 Dec 12:00 UTC hourly low
-BOUNCE_CAP = 55060        # 3 Dec 16:00 UTC bounce high, failed
-CAPS = [55060, 53637, 52679]  # descending hourly caps since
-RANGE_LOW = 50100         # 4 Dec 08:00 UTC lower low
-RANGE_HIGH = CAPS[-1]     # 4 Dec 03:00 UTC cap, 52,679
-SPOT_AT_BUILD = 51060     # 4 Dec 11:55 UTC
+# Market levels observed 4-5 Dec 2026 (Binance BTC/USDT, UTC).
+FLOOR = 50100             # defended 08:00 + 17:00 UTC, lost 18:00 UTC
+BREAK_CLOSES = [49005, 48786, 48792, 48077, 48260]  # hourly closes <50k
+RANGE_LOW = 47500         # 4 Dec 20:00 UTC flush low
+CAPS = [48980, 48895, 48779, 48407]  # falling rebound caps since
+RANGE_HIGH = CAPS[0]      # first post-break cap, 48,980
+SPOT_AT_BUILD = 48277     # 4 Dec 22:32 UTC
 
 OUTPUT_PATH = "/output/entry.txt"
 MAX_CHARS = 280
 
 
 def price_call():
-    """Midpoint of the live post-flush range, rounded to the nearest 10."""
+    """Midpoint of the live post-breakdown range, nearest 10."""
     midpoint = (RANGE_LOW + RANGE_HIGH) / 2
     return int(round(midpoint / 10.0) * 10)
 
@@ -51,13 +52,13 @@ def forecast_text():
     call = price_call()
     return (
         f"BTC ${call:,} at 21:00 WIB Sat 5 Dec. "
-        f"Dec 3 flushed {FLUSH_HIGH:,}-{FLUSH_LOW:,}; the bounce "
-        f"capped at {BOUNCE_CAP:,}, then caps fell "
-        f"{CAPS[1]:,}, {CAPS[2]:,}, and today's {RANGE_LOW:,} "
-        f"broke the low. "
+        f"The {FLOOR:,} floor held twice Dec 4, then broke: "
+        f"closes {BREAK_CLOSES[0]:,}, {BREAK_CLOSES[3]:,}, "
+        f"flush low {RANGE_LOW:,}, rebounds capped "
+        f"{CAPS[0]:,}, {CAPS[1]:,}. "
         f"Range {RANGE_LOW:,}-{RANGE_HIGH:,}; midpoint {call:,}. "
         f"Thin pre-Fed Saturday settles there. "
-        f"Wrong on an hourly close >{RANGE_HIGH:,} or <50,000."
+        f"Wrong on a close >{RANGE_HIGH:,} or <{RANGE_LOW:,}."
     )
 
 
